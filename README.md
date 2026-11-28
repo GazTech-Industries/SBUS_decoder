@@ -2,6 +2,8 @@
 
 SBUS receiver decoder for ESP32 (Arduino core 3.x). It reads all 16 channels, CH17/CH18 and the receiver's lost-frame and failsafe flags, and counts broken frames.
 
+This was built from [Bolder Flight Systems SBUS](https://github.com/bolderflight/sbus). Without them, this would not be possible. 
+
 Unlike most SBUS decoders, it finds frames by the **quiet gap** the receiver leaves between them, not by searching the byte stream for the `0x0F` header. Lost bytes (for example while the ESP32 writes to flash) cost one frame and can never leave it locked onto the wrong byte. It was written for [PixelDrift](https://github.com/Cobalt6700/pixeldrift), where the header-search approach got stuck after settings saves.
 
 ## Protocol
