@@ -1,6 +1,6 @@
 {
   "name": "Gaz Tech Industries SBUS",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SBUS receiver decoder for ESP32. Finds frames by the quiet gap between them, so lost bytes can't leave it locked onto the wrong byte. 16 channels, CH17/CH18, lost-frame and failsafe flags, broken-frame count.",
   "keywords": "sbus, rc, receiver, futaba, frsky, flysky, esp32",
   "repository": {

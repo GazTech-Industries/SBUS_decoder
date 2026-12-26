@@ -428,5 +428,6 @@ FodyWeavers.xsd
 # PlatformIO
 .pio/
 
-# host test binary
+# host test binaries
 test/test_sbus_frame
+test/test_sbus_decoder

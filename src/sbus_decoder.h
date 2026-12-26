@@ -30,7 +30,8 @@ class SbusRx {
                   const int8_t txpin = -1, const bool inverted = true)
       : uart_(bus), rxpin_(rxpin), txpin_(txpin), inverted_(inverted) {}
   /* Starts the UART at 100000 8E2 and starts listening. It takes over the
-  * UART's onReceive() callback. onReceiveError() is left free for you. */
+  * UART's onReceive() callback. onReceiveError() is left free for you. Bytes
+  * with a parity or stop bit error are thrown away by the UART. */
   void Begin();
   /* Returns true if a new frame came in since the last call. Call it from
   * loop(); frames are collected in the background, so a slow loop() only
@@ -49,15 +50,13 @@ class SbusRx {
   * least 4 ms apart (7 or 14 ms on most receivers). */
   static constexpr uint8_t GAP_SYMBOLS_ = 8;
   static constexpr uint32_t BAUD_ = 100000;
-  /* Room for a few frames, in case the UART's event task was held up */
-  static constexpr size_t BUF_LEN_ = sbus::FRAME_LEN * 3;
 
   HardwareSerial *uart_;
   int8_t rxpin_, txpin_;
   bool inverted_;
   /* Holds the newest frame (overwritten), from the event task to Read() */
   QueueHandle_t latest_ = nullptr;
-  uint8_t buf_[BUF_LEN_];
+  uint8_t buf_[sbus::FRAME_LEN];
   volatile uint32_t bad_frames_ = 0;
   SbusData data_ = {};
 

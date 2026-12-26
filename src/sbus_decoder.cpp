@@ -20,11 +20,30 @@
 * and the last one has the right header and footer; anything else is
 * counted in bad_frames() and dropped. The next gap starts clean, so a lost
 * byte costs one frame and can never shift the alignment.
+*
+* Damaged bytes
+* -------------
+* SBUS has no checksum, only a parity bit on each byte. By default the ESP32
+* UART still hands over a byte whose parity or stop bit is wrong, so noise on
+* the wire would be read as a stick position. Begin() makes the UART throw
+* such bytes away. That leaves the frame short, and it is dropped and counted
+* like any other frame with a lost byte.
 */
 
 #include "sbus_decoder.h"  // NOLINT
+#include <hal/uart_ll.h>
 
 namespace gti {
+namespace {
+
+/* HardwareSerial has no getter for its UART number, only a protected member */
+struct UartNum : public HardwareSerial {
+  static uint8_t Of(const HardwareSerial &uart) {
+    return uart.*(&UartNum::_uart_nr);
+  }
+};
+
+}  // namespace
 
 void SbusRx::Begin() {
   if (latest_ == nullptr) {
@@ -32,6 +51,9 @@ void SbusRx::Begin() {
   }
   xQueueReset(latest_);
   uart_->begin(BAUD_, SERIAL_8E2, rxpin_, txpin_, inverted_);
+  /* Drop bytes with a parity or stop bit error (see above). The error is
+  * still reported to onReceiveError(). */
+  uart_ll_discard_error_data(UART_LL_GET_HW(UartNum::Of(*uart_)), true);
   uart_->setRxTimeout(GAP_SYMBOLS_);
   /* Only when the line goes quiet, not every time the FIFO fills */
   uart_->onReceive([this]() { OnBurst(); }, true);
@@ -43,17 +65,18 @@ void SbusRx::OnBurst() {
   while (uart_->available() > 0) {
     const int c = uart_->read();
     if (c < 0) break;
-    if (n < BUF_LEN_) buf_[n] = uint8_t(c);
+    buf_[n % sbus::FRAME_LEN] = uint8_t(c);
     n++;
   }
   if (n == 0) return;
-  if (n > BUF_LEN_ || n % sbus::FRAME_LEN != 0 ||
-      !sbus::IsFrame(buf_ + n - sbus::FRAME_LEN)) {
+  /* In whole frames, each one overwrites the one before, so buf_ now holds
+  * the newest */
+  if (n % sbus::FRAME_LEN != 0 || !sbus::IsFrame(buf_)) {
     bad_frames_ = bad_frames_ + 1;
     return;
   }
   SbusData f;
-  sbus::Decode(buf_ + n - sbus::FRAME_LEN, &f);
+  sbus::Decode(buf_, &f);
   xQueueOverwrite(latest_, &f);
 }
 
