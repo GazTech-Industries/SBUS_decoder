@@ -50,3 +50,5 @@ jobs:
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror -I../src test_sbus_frame.cc -o test_sbus_frame
           ./test_sbus_frame
+          g++ -std=c++11 -Wall -Wextra -Werror -DESP32 -Icore -I../src ../src/sbus_decoder.cpp test_sbus_decoder.cc -o test_sbus_decoder
+          ./test_sbus_decoder

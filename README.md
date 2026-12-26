@@ -34,7 +34,7 @@ PlatformIO (`platformio.ini`), pinned to a release tag:
 
 ```ini
 lib_deps =
-    https://github.com/GazTech-Industries/SBUS_decoder.git#v1.0.0
+    https://github.com/GazTech-Industries/SBUS_decoder.git#v1.0.1
 ```
 
 Arduino IDE: download the repository as a zip and use *Sketch > Include Library > Add .ZIP Library*.
@@ -78,16 +78,20 @@ The full example is [examples/arduino/sbus_example](examples/arduino/sbus_exampl
 
 The UART's RX timeout is set to 8 symbols (about 0.9 ms at 100000 baud). Once the line has been quiet that long, the UART's event task calls the decoder, which takes everything that arrived since the last gap. Bytes inside a frame are back to back and frames are at least 4 ms apart, so normally that is exactly one frame. If the event task was held up it may be a few, and the newest is used. A burst only counts if it is a whole number of 25-byte frames and the last one starts with `0x0F` and ends with a valid footer. Anything else is counted in `bad_frames()` and dropped, and the next gap starts clean.
 
+SBUS has no checksum, only a parity bit on each byte. By default the ESP32 UART still hands over bytes whose parity or stop bit is wrong, so `Begin()` tells it to throw them away. The frame is then short, and it is dropped instead of being read as a stick position. The errors are still reported to `onReceiveError()`.
+
 The newest frame is passed to `Read()` through a one-deep FreeRTOS queue, so `Read()` never blocks.
 
 ## Tests
 
-The frame checks and channel unpacking are plain functions in [src/sbus_frame.h](src/sbus_frame.h), so they can be tested on a PC:
+The frame checks and channel unpacking are plain functions in [src/sbus_frame.h](src/sbus_frame.h), and the decoder itself is tested with a fake UART in `test/core`, so both can be tested on a PC:
 
 ```
 cd test
 g++ -std=c++11 -Wall -Wextra -I../src test_sbus_frame.cc -o test_sbus_frame
 ./test_sbus_frame
+g++ -std=c++11 -Wall -Wextra -DESP32 -Icore -I../src ../src/sbus_decoder.cpp test_sbus_decoder.cc -o test_sbus_decoder
+./test_sbus_decoder
 ```
 
 GitHub Actions runs these tests and builds the example for an ESP32-S3 and an ESP32-C3 on every push.
